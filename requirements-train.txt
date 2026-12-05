@@ -1,0 +1,11 @@
+# Training / evaluation environment for the GPU server (Python 3.8 - 3.10).
+# PyTorch itself is installed by server/setup_env.sh (torch 1.12.1+cu113 for the Tesla K80).
+numpy==1.23.5
+scipy==1.10.1
+nibabel==5.1.0
+matplotlib==3.7.5
+pillow==10.4.0  # newer releases have no wheels for CentOS 7 (glibc 2.17)
+# official ATLAS metrics (metric_calculation/ of the dataset)
+SimpleITK==2.2.1
+pandas==1.5.3
+MedPy==0.4.0
