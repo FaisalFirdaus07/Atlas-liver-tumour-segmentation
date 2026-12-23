@@ -20,16 +20,17 @@ Code for the ATLAS challenge (A Tumour and Liver Automatic Segmentation): segmen
 ## Contents
 
 1. [Results](#results)
-2. [Repository layout](#repository-layout)
-3. [Data](#data)
-4. [Workflow at a glance](#workflow-at-a-glance)
-5. [Step by step](#step-by-step)
-6. [Out-of-memory handling](#out-of-memory-handling)
-7. [Method](#method)
-8. [Run time](#run-time)
-9. [Testing](#testing)
-10. [Troubleshooting](#troubleshooting)
-11. [License and citation](#license-and-citation)
+2. [Pipeline and flowcharts](#pipeline-and-flowcharts)
+3. [Repository layout](#repository-layout)
+4. [Data](#data)
+5. [Workflow at a glance](#workflow-at-a-glance)
+6. [Step by step](#step-by-step)
+7. [Out-of-memory handling](#out-of-memory-handling)
+8. [Method](#method)
+9. [Run time](#run-time)
+10. [Testing](#testing)
+11. [Troubleshooting](#troubleshooting)
+12. [License and citation](#license-and-citation)
 
 ## Results
 
@@ -61,6 +62,22 @@ Two runs were trained with the same configuration for 200 epochs: `temporal` (45
 
 **Files.** `results/training/` holds the configuration, `training_log.csv` and curves of both runs, and the full-volume validation metrics of the temporal run. Runs that were resumed after a stop repeat a few epochs in `training_log.csv`; the last row of each epoch is the one that continued. `results/tuning/` holds the tuning reports of both search rounds, the grid and leave-one-out results, and the official metrics of the chosen settings. The method and its limitations are described in the [technical report](report/ATLAS_Technical_Report.pdf).
 
+## Pipeline and flowcharts
+
+The pipeline diagram shows where each stage runs. The two flowcharts use the standard symbols: a rounded terminal for start and end, a parallelogram for data that goes in or comes out, a rectangle for a process step and a diamond for a decision. A single page with all three figures, the table of stages and the commands is in [`docs/pipeline.html`](docs/pipeline.html); download it and open it in a browser.
+
+**Pipeline.** Data flows through four places (laptop, server, GPU node with 2 × Tesla K80, Docker on the laptop CPU), and only the GPU node trains. Only the temporal fold has validation cases, so the tuning uses it; the fold trained on all 60 cases joins at export.
+
+<p align="center"><img src="docs/pipeline_diagram.svg" alt="Pipeline diagram from the dataset to the submission, with the place where each stage runs" width="640"></p>
+
+**Flowchart of the project.** Three decisions shaped the result: training resumes from `checkpoint_latest.pt` until 200 epochs are done, the tuned postprocessing is used only if it beats the default by at least 0.5 Dice points under leave-one-out, and the Docker build is fixed until the offline test passes.
+
+<p align="center"><img src="docs/flowchart_project.svg" alt="Flowchart of the project from start to end with three decisions" width="640"></p>
+
+**Inference flowchart.** What `my_network_infer.py` does with one image inside the container.
+
+<p align="center"><img src="docs/flowchart_inference.svg" alt="Flowchart of inference for one image" width="640"></p>
+
 ## Repository layout
 
 ```text
@@ -79,6 +96,7 @@ atlas-liver-tumour-segmentation/
 ├── server/                 bash scripts for the server
 ├── local/                  PowerShell scripts for the laptop (Windows)
 ├── results/                training logs, curves, validation metrics and tuning reports
+├── docs/                   pipeline diagram, flowcharts (SVG) and a one-page overview (HTML)
 └── report/                 technical report (PDF) and its figures
 ```
 

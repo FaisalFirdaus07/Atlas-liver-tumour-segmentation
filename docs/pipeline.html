@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATLAS segmentation pipeline</title>
+<style>
+:root{color-scheme:light;--line:#1a1a1a;--soft:#f3f4f6;--rule:#d1d5db}
+*{box-sizing:border-box;min-width:0}
+html{background:#fff;scroll-padding-top:24px}
+body{margin:0;background:#fff;color:#000;font:16px/1.55 "Times New Roman",Times,serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 14px}
+h2{font-size:24px;line-height:1.2;margin:0 0 12px;padding-bottom:6px;border-bottom:1px solid #000}
+p{max-width:70ch;margin:0 0 12px}
+a{color:#000}
+nav{display:flex;gap:18px;flex-wrap:wrap;margin-top:18px;font-size:16px}
+.lead{font-size:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px;margin-top:22px}
+.kpi{border-top:2px solid #000;padding-top:8px}
+.kpi b{display:block;font-size:40px;line-height:1.05}
+.kpi span{font-size:15px}
+figure{margin:0}
+.diagram{overflow-x:auto;border:1px solid var(--rule);background:#fff}
+.diagram svg{display:block;width:100%;min-width:660px;height:auto;font-family:"Times New Roman",Times,serif}
+figcaption{font-size:15px;margin-top:8px;max-width:80ch}
+ol.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ol.steps li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px;align-items:start;padding:10px 12px;background:var(--soft);border-left:4px solid #00b894}
+ol.steps li i{font-style:normal;font-weight:700}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px 7px 0;border-bottom:1px solid var(--rule)}
+thead th{border-bottom:2px solid #000}
+code,pre{font-family:Consolas,"Courier New",monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+pre{background:var(--soft);padding:14px;overflow-x:auto;margin:0;line-height:1.45}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px;flex-wrap:wrap}
+button{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border:1px solid #000;background:#fff;color:#000;border-radius:4px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #257de0;outline-offset:2px}
+ul{margin:0;padding-left:1.2em;max-width:75ch}
+li{margin-bottom:6px}
+.note{font-size:15px}
+footer{border-top:1px solid #000}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;font-weight:700;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>ATLAS segmentation pipeline</h1>
+<p class="lead">From 60 labelled MRI volumes to an offline CPU container: two region-based 3D U-Nets trained on Tesla K80 GPUs, postprocessing tuned with leave-one-case-out validation, and an ensemble that segments the whole liver and hepatocellular carcinoma in one Docker command.</p>
+<div class="kpis">
+<div class="kpi"><b>95.4 %</b><span>liver Dice, 15 temporal validation cases</span></div>
+<div class="kpi"><b>64.3 %</b><span>tumour Dice, leave-one-case-out (default 57.4 %)</span></div>
+<div class="kpi"><b>41.5 h</b><span>per training run, 200 epochs on one K80</span></div>
+<div class="kpi"><b>5–8 min</b><span>per image on a laptop CPU, in Docker</span></div>
+</div>
+<nav class="scroll" aria-label="Sections"><a href="#flow">Pipeline</a><a href="#flowchart">Flowchart</a><a href="#inference">Inference</a><a href="#stages">Stages</a><a href="#commands">Commands</a><a href="#limits">Limits</a></nav>
+</div>
+</header>
+
+<section class="band" id="flow">
+<div class="wrap">
+<h2>Pipeline: data flows through four places, and only the GPU node trains</h2>
+<figure>
+<div class="diagram">
+<svg viewBox="0 0 820 1352" role="img" aria-label="Pipeline diagram: the dataset is uploaded from the laptop to the server, preprocessed, used to train two models in parallel on the GPU node, validated and tuned, exported as an ensemble, tested in Docker on the laptop, and delivered as a submission, a GitHub repository and an archive.">
+<defs>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1a1a1a"/></marker>
+</defs>
+<g id="edges" stroke="#1a1a1a" stroke-width="1.6" fill="none"></g>
+<g id="nodes"></g>
+<g id="labels" font-size="13" fill="#000"></g>
+</svg>
+</div>
+<figcaption><b>Figure 1.</b> Pipeline diagram. Each box names where it runs: laptop (grey), server (blue), GPU node with 2 × Tesla K80 (orange) or Docker on the laptop CPU (green). Only the temporal fold has validation cases, so tuning uses it; the fold trained on all 60 cases joins at export.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="flowchart" style="background:var(--soft)">
+<div class="wrap">
+<h2>Flowchart: three decisions shaped the result</h2>
+<p>Standard flowchart symbols: rounded terminal for start and end, parallelogram for data that goes in or comes out, rectangle for a process step, diamond for a decision. The three decisions are the ones the project actually met: resuming training after the CPU-time limit, accepting the tuned postprocessing only if leave-one-out confirms it, and fixing the Docker build.</p>
+<figure>
+<div class="diagram">
+<svg id="fc1" viewBox="0 0 820 1852" role="img" aria-label="Flowchart from start to end: input dataset, upload, environment, preprocessing, training of two models, a decision whether 200 epochs are finished with a loop that resumes training, checkpoints as output, validation, grid search, a decision whether the tuned setting beats the default by 0.5 Dice points, export of the ensemble, Docker build and test with a loop that fixes the Dockerfile, and delivery as output."></svg>
+</div>
+<figcaption><b>Figure 2.</b> Flowchart of the whole project, from the training data to the delivered container. The italic line in each process names where it runs.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="inference">
+<div class="wrap">
+<h2>Inference flowchart: one image, one decision</h2>
+<p>The organisers run <code>python3 my_network_infer.py -i MRIImages/name.nii.gz -o MRIImages/output.nii.gz -s my_network.pt</code> with no network access and at most 32 GB of memory. Measured on a 12-thread laptop: 303 to 349 s for im0, 385 s for im5, 494 s for im45.</p>
+<figure>
+<div class="diagram">
+<svg id="fc2" viewBox="0 0 820 1036" role="img" aria-label="Inference flowchart: input image, prepare the image, sliding window, predict with both models, resample to the input grid, threshold and clean, a decision whether any tumour voxel is left with a branch that keeps the most probable tumour component, and the label map as output."></svg>
+</div>
+<figcaption><b>Figure 3.</b> Flowchart of <code>my_network_infer.py</code> for one image, with the same symbols as Figure 2.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band" id="stages" style="background:var(--soft)">
+<div class="wrap">
+<h2>Every stage leaves a file behind</h2>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>Stage</th><th>Runs on</th><th>Command</th><th>Output</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+</div>
+</div>
+</section>
+
+<section class="band" id="commands">
+<div class="wrap">
+<div class="bar"><h2 style="border:0;margin:0;padding:0">The whole pipeline in eleven commands</h2><button id="copy" type="button">Copy commands</button></div>
+<pre id="cmd"># Laptop, PowerShell: send code and dataset to the server
+powershell -ExecutionPolicy Bypass -File local\upload_to_server.ps1 -RemoteUser &lt;user&gt; -RemoteHost &lt;ssh-host&gt; -RemoteDir &lt;remote-dir&gt;
+
+# Server login node
+bash server/setup_env.sh
+bash server/prepare_data.sh
+
+# GPU node: train fold temporal on GPU 0 and fold all on GPU 1, then follow them
+bash server/run_default.sh --epochs 200
+bash server/status.sh
+
+# GPU node: tune the postprocessing on the 15 temporal validation cases
+bash server/tune.sh temporal 0 --liver-thresholds 0.3 0.35 0.4 0.45 0.5 --tumour-thresholds 0.05 0.075 0.1 0.125 0.15 0.2 0.3 0.4 0.5 --min-tumour-mm3 0 500 1000 2000 4000 8000
+
+# Server: export the submitted ensemble
+.venv/bin/python export_model.py -c experiments/unet3d_regions/fold_all/checkpoint_final.pt -c experiments/unet3d_regions/fold_temporal/checkpoint_best.pt --thresholds 0.40 0.05 --min-tumour-mm3 2000 -o submission/atlas-docker-ensemble
+
+# Laptop, PowerShell: download, build and test offline, keep a full archive
+powershell -ExecutionPolicy Bypass -File local\download_from_server.ps1 -RemoteUser &lt;user&gt; -RemoteHost &lt;ssh-host&gt; -RemoteDir &lt;remote-dir&gt;
+powershell -ExecutionPolicy Bypass -File local\build_and_test_docker.ps1 -DockerDir &lt;atlas-docker folder&gt; -Image atlas_final
+powershell -ExecutionPolicy Bypass -File local\download_all_results.ps1 -RemoteUser &lt;user&gt; -RemoteHost &lt;ssh-host&gt; -RemoteDir &lt;remote-dir&gt;</pre>
+<p class="note" id="copymsg" aria-live="polite"></p>
+</div>
+</section>
+
+<section class="band" id="limits">
+<div class="wrap">
+<h2>Three limits travel with these numbers</h2>
+<ul>
+<li><b>Small validation set.</b> Every choice rests on 15 cases; one case moves a mean Dice by up to 6.7 points. Leave-one-out protects the thresholds, not the choice of the epoch-169 checkpoint.</li>
+<li><b>The submitted ensemble cannot be validated.</b> Fold all has seen every labelled case; the closest validated configuration is the temporal ensemble (64.3 % tumour Dice).</li>
+<li><b>Small tumours are still missed.</b> The tumour of im51 (0.12 % of the liver) gets a Dice of 0, and the optimal threshold of 0.05 shows poorly calibrated tumour probabilities. The test set has smaller tumours than the training set.</li>
+</ul>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<p>Code, results and technical report: <a href="https://github.com/FaisalFirdaus07/Atlas-liver-tumour-segmentation">github.com/FaisalFirdaus07/Atlas-liver-tumour-segmentation</a>. Trained weights: <a href="https://github.com/FaisalFirdaus07/Atlas-liver-tumour-segmentation/releases/tag/v1.0">release v1.0</a> (my_network.pt, 126.5 MB). Dataset: Quinton et al., Data 2023, 8, 79, <a href="https://doi.org/10.3390/data8050079">doi:10.3390/data8050079</a>.</p>
+</div>
+</footer>
+
+<script>
+{
+const LANE = {
+  laptop: ["Laptop", "#6b7280"],
+  server: ["Server", "#257de0"],
+  gpu: ["GPU node, 2 × Tesla K80", "#f47230"],
+  docker: ["Docker, laptop CPU", "#00b894"]
+};
+const H = 84;
+const nodes = [
+  [200, 20, 420, "laptop", "ATLAS training set", "60 CE-MRI volumes, labels liver and tumour", "623 MB zip with the official metric scripts"],
+  [200, 146, 420, "laptop", "Upload code and data", "local\\upload_to_server.ps1 (scp)", ""],
+  [200, 272, 420, "server", "Python environment", "server/setup_env.sh", "torch 1.12.1+cu113, the last build for the K80"],
+  [200, 398, 420, "server", "Preprocessing", "LPS, crop, clip and z-score, resample to 3 × 1 × 1 mm", "splits.json: 5 folds, temporal fold, fold all"],
+  [40, 524, 360, "gpu", "Train fold temporal", "45 cases before 2019, validate on 15 from 2019–2020", "GPU 0, 200 epochs, 41.8 h"],
+  [420, 524, 360, "gpu", "Train fold all", "all 60 labelled cases, no validation", "GPU 1, 200 epochs, 41.5 h"],
+  [40, 744, 360, "gpu", "Full-volume validation", "15 temporal cases, 9 official metrics", "tumour Dice 54.0 % (epoch 200), 61.8 % (epoch 169)"],
+  [420, 744, 360, "gpu", "checkpoint_final.pt", "epoch 200, trained on every labelled case", "no held-out data left to validate it"],
+  [40, 870, 360, "gpu", "Postprocessing tuning", "tune.sh: 270 settings × 3 model sets", "leave-one-out → 0.40 / 0.05 / 2000 mm³"],
+  [200, 996, 420, "server", "Export the ensemble", "export_model.py: all, epoch 200 + temporal, epoch 169", "tuned postprocessing → my_network.pt, 126.5 MB"],
+  [200, 1122, 420, "docker", "Docker build and offline test", "local\\build_and_test_docker.ps1", "--network none, --memory 32g, im0 in 303–349 s"],
+  [40, 1248, 236, "laptop", "Submission", "atlas-docker.zip", "+ technical report PDF"],
+  [292, 1248, 236, "laptop", "GitHub", "code, results, report", "weights in release v1.0"],
+  [544, 1248, 236, "laptop", "Archive", "download_all_results.ps1", "458 MB, SHA-256 manifest"]
+];
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.getElementById("nodes").innerHTML = nodes.map(([x, y, w, lane, t, d1, d2]) => {
+  const [name, col] = LANE[lane];
+  return `<g><rect x="${x}" y="${y}" width="${w}" height="${H}" rx="6" fill="#fff" stroke="#1a1a1a"/>` +
+    `<rect x="${x}" y="${y}" width="7" height="${H}" rx="3" fill="${col}"/>` +
+    `<rect x="${x + 18}" y="${y + 9}" width="10" height="10" fill="${col}"/>` +
+    `<text x="${x + 34}" y="${y + 18}" font-size="12" fill="#000">${esc(name)}</text>` +
+    `<text x="${x + 18}" y="${y + 41}" font-size="16" font-weight="700" fill="#000">${esc(t)}</text>` +
+    `<text x="${x + 18}" y="${y + 61}" font-size="13" fill="#000">${esc(d1)}</text>` +
+    (d2 ? `<text x="${x + 18}" y="${y + 77}" font-size="13" fill="#000">${esc(d2)}</text>` : "") + `</g>`;
+}).join("") +
+  `<g><rect x="250" y="650" width="320" height="52" rx="6" fill="#fff" stroke="#1a1a1a" stroke-dasharray="5 4"/>` +
+  `<text x="410" y="671" font-size="13" text-anchor="middle" fill="#000">checkpoint_latest.pt saved every epoch;</text>` +
+  `<text x="410" y="689" font-size="13" text-anchor="middle" fill="#000">after the 720-min CPU limit, the same command resumes</text></g>`;
+
+const A = 'marker-end="url(#ah)"';
+const edges = [
+  `<line x1="410" y1="104" x2="410" y2="144" ${A}/>`,
+  `<line x1="410" y1="230" x2="410" y2="270" ${A}/>`,
+  `<line x1="410" y1="356" x2="410" y2="396" ${A}/>`,
+  `<line x1="410" y1="482" x2="410" y2="503"/>`,
+  `<line x1="220" y1="503" x2="600" y2="503"/>`,
+  `<line x1="220" y1="503" x2="220" y2="522" ${A}/>`,
+  `<line x1="600" y1="503" x2="600" y2="522" ${A}/>`,
+  `<line x1="330" y1="650" x2="330" y2="610" stroke-dasharray="5 4" ${A}/>`,
+  `<line x1="490" y1="650" x2="490" y2="610" stroke-dasharray="5 4" ${A}/>`,
+  `<line x1="120" y1="608" x2="120" y2="742" ${A}/>`,
+  `<line x1="700" y1="608" x2="700" y2="742" ${A}/>`,
+  `<line x1="220" y1="828" x2="220" y2="868" ${A}/>`,
+  `<line x1="220" y1="954" x2="220" y2="994" ${A}/>`,
+  `<path d="M700,828 V1038 H622" ${A}/>`,
+  `<line x1="410" y1="1080" x2="410" y2="1120" ${A}/>`,
+  `<line x1="410" y1="1206" x2="410" y2="1227"/>`,
+  `<line x1="158" y1="1227" x2="662" y2="1227"/>`,
+  `<line x1="158" y1="1227" x2="158" y2="1246" ${A}/>`,
+  `<line x1="410" y1="1227" x2="410" y2="1246" ${A}/>`,
+  `<line x1="662" y1="1227" x2="662" y2="1246" ${A}/>`
+];
+document.getElementById("edges").innerHTML = edges.join("");
+const labels = [
+  [418, 129, "dataset zip"], [418, 255, "code + data"], [418, 381, ".venv"], [418, 497, "data/preprocessed"],
+  [338, 634, "resume"], [498, 634, "resume"], [128, 690, "checkpoints"], [708, 690, "epoch 200"],
+  [228, 853, "probabilities cached"], [228, 979, "best checkpoint + thresholds"], [708, 930, "final checkpoint"],
+  [418, 1105, "download_from_server.ps1"]
+];
+document.getElementById("labels").innerHTML = labels.map(([x, y, t]) => `<text x="${x}" y="${y}">${esc(t)}</text>`).join("");
+
+const steps = [
+  "Read the NIfTI image, reorient it to LPS and crop it to the non-zero field of view.",
+  "Clip intensities to the 0.5–99.5 percentiles, z-score them and resample to 3.0 × 1.0 × 1.0 mm.",
+  "Slide a 64 × 160 × 160 window with 50 % overlap and Gaussian weighting.",
+  "Run both models with mirroring along the two in-plane axes (4 passes each) and average the sigmoid probabilities.",
+  "Resample the liver and tumour probabilities back to the grid of the input image.",
+  "Threshold the liver at 0.40 and the tumour at 0.05; keep the largest liver component, the tumour inside the liver only, and no tumour component under 2000 mm³ (the most probable one stays if none is left).",
+  "Write a uint8 label map (0 background, 1 liver, 2 tumour) with the header of the input image."
+];
+
+const rows = [
+  ["Data", "Laptop", "", "60 CE-MRI volumes with labels and the metric scripts"],
+  ["Upload", "Laptop", "local\\upload_to_server.ps1", "code and dataset in the project folder"],
+  ["Environment", "Server", "bash server/setup_env.sh", ".venv with torch 1.12.1+cu113"],
+  ["Preprocessing", "Server", "bash server/prepare_data.sh", "data/preprocessed/ and splits.json"],
+  ["Training", "GPU node", "bash server/run_default.sh --epochs 200", "checkpoint_final, checkpoint_best, checkpoint_latest, training_log.csv"],
+  ["Validation", "GPU node", "", "automatic at the end of train.py: validation/metrics_summary.json, 9 official metrics"],
+  ["Tuning", "GPU node, then CPU", "bash server/tune.sh temporal 0", "tuning/report.md, recommended_postprocess.json"],
+  ["Export", "Server", ".venv/bin/python export_model.py", "submission/atlas-docker-ensemble/ with my_network.pt"],
+  ["Docker test", "Laptop, Docker Desktop", "local\\build_and_test_docker.ps1", "image and a test prediction of im0"],
+  ["Archive", "Laptop", "local\\download_all_results.ps1", "all checkpoints, logs and predictions, MANIFEST.csv"],
+  ["Delivery", "Laptop", "", "atlas-docker.zip + report to the organisers; GitHub and release v1.0"]
+];
+document.getElementById("rows").innerHTML = rows.map(([a, b, c, d]) =>
+  `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td><td>${c ? `<code>${esc(c)}</code>` : ""}</td><td>${esc(d)}</td></tr>`).join("");
+
+const msg = document.getElementById("copymsg");
+document.getElementById("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(document.getElementById("cmd").textContent);
+    msg.textContent = "Commands copied.";
+  } catch (e) {
+    msg.textContent = "Copying is blocked here: select the commands above and copy them by hand.";
+  }
+});
+}
+</script>
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shape = {
+  term: (cx, y, w, h) => `<rect x="${cx - w / 2}" y="${y}" width="${w}" height="${h}" rx="${h / 2}"/>`,
+  io: (cx, y, w, h) => { const k = 22, x = cx - w / 2; return `<polygon points="${x + k},${y} ${x + w},${y} ${x + w - k},${y + h} ${x},${y + h}"/>`; },
+  proc: (cx, y, w, h) => `<rect x="${cx - w / 2}" y="${y}" width="${w}" height="${h}"/>`,
+  dec: (cx, y, w, h) => `<polygon points="${cx},${y} ${cx + w / 2},${y + h / 2} ${cx},${y + h} ${cx - w / 2},${y + h / 2}"/>`
+};
+const text = (cx, cy, lines) => {
+  const lh = 17, y0 = cy - (lines.length - 1) * lh / 2 + 5;
+  return lines.map(([t, k], i) => `<text x="${cx}" y="${y0 + i * lh}" text-anchor="middle" font-size="${k === "b" ? 15 : 13}"` +
+    (k === "b" ? ' font-weight="700"' : "") + (k === "i" ? ' font-style="italic"' : "") + `>${esc(t)}</text>`).join("");
+};
+const draw = (id, nodes, edges, labels, extra) => {
+  const m = `${id}-ah`;
+  document.getElementById(id).innerHTML =
+    `<defs><marker id="${m}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#000"/></marker></defs>` +
+    `<g fill="#fff" stroke="#000" stroke-width="1.6">${nodes.map(n => shape[n[0]](n[1], n[2], n[3], n[4])).join("")}</g>` +
+    `<g fill="#000">${nodes.map(n => text(n[1], n[2] + n[4] / 2, n[5])).join("")}</g>` +
+    `<g fill="none" stroke="#000" stroke-width="1.6">${edges.map(e => `<polyline points="${e}" marker-end="url(#${m})"/>`).join("")}</g>` +
+    `<g font-size="13" font-weight="700" fill="#000">${labels.map(([x, y, t]) => `<text x="${x}" y="${y}">${esc(t)}</text>`).join("")}</g>` +
+    (extra ? extra(m) : "");
+};
+const C = 330, S = 650;
+
+const legend = m => `<g stroke="#000" stroke-width="1.4" fill="#fff">` +
+  `<rect x="556" y="14" width="250" height="232" fill="none" stroke="#9ca3af"/>` +
+  shape.term(607, 52, 70, 26) + `<polygon points="584,92 642,92 630,118 572,118"/>` +
+  shape.proc(607, 132, 70, 26) + shape.dec(607, 168, 70, 36) +
+  `<line x1="572" y1="226" x2="640" y2="226" marker-end="url(#${m})"/></g>` +
+  `<g font-size="13" fill="#000"><text x="572" y="38" font-size="15" font-weight="700">Symbols</text>` +
+  `<text x="656" y="70">Start or end</text><text x="656" y="110">Input or output data</text>` +
+  `<text x="656" y="150">Process step</text><text x="656" y="191">Decision</text><text x="656" y="230">Flow</text></g>`;
+
+draw("fc1", [
+  ["term", C, 20, 170, 50, [["Start", "b"]]],
+  ["io", C, 104, 400, 64, [["ATLAS training set", "b"], ["60 CE-MRI volumes with liver and tumour labels", ""]]],
+  ["proc", C, 202, 360, 64, [["Upload code and data to the server", "b"], ["laptop: upload_to_server.ps1", "i"]]],
+  ["proc", C, 300, 360, 64, [["Set up the Python environment", "b"], ["server: torch 1.12.1+cu113 for the Tesla K80", "i"]]],
+  ["proc", C, 398, 360, 64, [["Preprocess the 60 volumes", "b"], ["server: LPS, crop, z-score, 3 × 1 × 1 mm, splits", "i"]]],
+  ["proc", C, 496, 360, 78, [["Train two 3D U-Nets in parallel", "b"], ["fold temporal: 45 train, 15 validate (GPU 0)", ""], ["fold all: 60 cases (GPU 1)", ""]]],
+  ["dec", C, 608, 300, 110, [["200 epochs", "b"], ["finished?", "b"]]],
+  ["proc", S, 631, 250, 64, [["Run the same command", "b"], ["resumes from checkpoint_latest.pt", "i"]]],
+  ["io", C, 752, 400, 64, [["Checkpoints", "b"], ["temporal: epoch 169 (best) and 200; all: epoch 200", ""]]],
+  ["proc", C, 850, 360, 64, [["Validate on the 15 temporal cases", "b"], ["GPU node: 9 official metrics, tumour Dice 54.0 %", "i"]]],
+  ["proc", C, 948, 360, 78, [["Grid search of the postprocessing", "b"], ["270 settings × 3 model sets", ""], ["GPU node, then CPU: leave-one-case-out", "i"]]],
+  ["dec", C, 1060, 320, 120, [["Tuned setting beats", "b"], ["the default by", "b"], ["≥ 0.5 Dice points?", "b"]]],
+  ["proc", S, 1088, 250, 64, [["Keep the default", "b"], ["thresholds 0.5, no minimum", "i"]]],
+  ["proc", C, 1214, 360, 64, [["Use the tuned postprocessing", "b"], ["liver 0.40, tumour 0.05, min 2000 mm³", "i"]]],
+  ["proc", C, 1330, 360, 64, [["Export the ensemble to my_network.pt", "b"], ["server: all epoch 200 + temporal epoch 169", "i"]]],
+  ["proc", C, 1428, 360, 64, [["Build the Docker image and test it", "b"], ["laptop: --network none, --memory 32g, CPU", "i"]]],
+  ["dec", C, 1526, 300, 110, [["Build and", "b"], ["test pass?", "b"]]],
+  ["proc", S, 1549, 250, 64, [["Fix the Dockerfile", "b"], ["deps from PyPI, torch from CPU index", "i"]]],
+  ["io", C, 1670, 400, 78, [["Deliver", "b"], ["atlas-docker.zip + technical report", ""], ["GitHub code, weights in release v1.0", ""]]],
+  ["term", C, 1782, 170, 50, [["End", "b"]]]
+], [
+  "330,70 330,102", "330,168 330,200", "330,266 330,298", "330,364 330,396", "330,462 330,494", "330,574 330,606",
+  "480,663 523,663", "650,631 650,535 512,535", "330,718 330,750",
+  "330,816 330,848", "330,914 330,946", "330,1026 330,1058",
+  "330,1180 330,1212", "490,1120 523,1120", "650,1152 650,1304 332,1304", "330,1278 330,1328",
+  "330,1394 330,1426", "330,1492 330,1524",
+  "330,1636 330,1668", "480,1581 523,1581", "650,1549 650,1460 512,1460",
+  "330,1748 330,1780"
+], [
+  [490, 655, "No"], [338, 740, "Yes"], [497, 1112, "No"], [338, 1202, "Yes"], [490, 1573, "No"], [338, 1658, "Yes"]
+], legend);
+
+draw("fc2", [
+  ["term", C, 20, 170, 50, [["Start", "b"]]],
+  ["io", C, 104, 400, 64, [["Input image", "b"], ["MRIImages/name.nii.gz", ""]]],
+  ["proc", C, 202, 380, 64, [["Prepare the image", "b"], ["LPS, crop, clip 0.5–99.5 %, z-score, 3 × 1 × 1 mm", "i"]]],
+  ["proc", C, 300, 380, 64, [["Slide a window over the volume", "b"], ["64 × 160 × 160, 50 % overlap, Gaussian weights", "i"]]],
+  ["proc", C, 398, 380, 64, [["Predict with both models", "b"], ["4 mirror passes each, average the sigmoids", "i"]]],
+  ["proc", C, 496, 380, 64, [["Resample to the input grid", "b"], ["liver and tumour probabilities", "i"]]],
+  ["proc", C, 594, 380, 78, [["Threshold and clean", "b"], ["liver 0.40, tumour 0.05, largest liver part", "i"], ["tumour inside the liver, at least 2000 mm³", "i"]]],
+  ["dec", C, 706, 300, 110, [["Any tumour", "b"], ["voxel left?", "b"]]],
+  ["proc", S, 729, 250, 64, [["Keep the most probable", "b"], ["tumour component", "i"]]],
+  ["io", C, 868, 400, 64, [["Label map", "b"], ["uint8: 0 background, 1 liver, 2 tumour", ""]]],
+  ["term", C, 966, 170, 50, [["End", "b"]]]
+], [
+  "330,70 330,102", "330,168 330,200", "330,266 330,298", "330,364 330,396", "330,462 330,494", "330,560 330,592", "330,672 330,704",
+  "330,816 330,866", "480,761 523,761", "650,793 650,852 332,852", "330,932 330,964"
+], [
+  [490, 753, "No"], [338, 834, "Yes"]
+]);
+}
+</script>
+</body>
+</html>
