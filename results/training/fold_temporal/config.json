@@ -1,0 +1,114 @@
+{
+  "name": "atlas_unet3d_regions",
+  "target_spacing": [
+    3.0,
+    1.0,
+    1.0
+  ],
+  "clip_percentiles": [
+    0.5,
+    99.5
+  ],
+  "regions": [
+    [
+      1,
+      2
+    ],
+    [
+      2
+    ]
+  ],
+  "region_labels": [
+    1,
+    2
+  ],
+  "region_names": [
+    "liver",
+    "tumour"
+  ],
+  "patch_size": [
+    64,
+    160,
+    160
+  ],
+  "base_features": 16,
+  "max_features": 320,
+  "max_stages": 6,
+  "conv_per_stage": 2,
+  "deep_supervision": true,
+  "batch_size": 2,
+  "epochs": 200,
+  "iters_per_epoch": 250,
+  "val_iters": 25,
+  "lr": 0.01,
+  "momentum": 0.99,
+  "weight_decay": 3e-05,
+  "grad_clip": 12.0,
+  "amp": "auto",
+  "seed": 12345,
+  "oversample_foreground": 0.67,
+  "tumour_probability": 0.5,
+  "augmentation": {
+    "p_rotation": 0.2,
+    "rotation_inplane_deg": 30.0,
+    "rotation_outplane_deg": 10.0,
+    "p_scaling": 0.2,
+    "scaling": [
+      0.8,
+      1.25
+    ],
+    "p_noise": 0.1,
+    "noise_variance": [
+      0.0,
+      0.1
+    ],
+    "p_blur": 0.2,
+    "blur_sigma": [
+      0.5,
+      1.0
+    ],
+    "p_brightness": 0.15,
+    "brightness": [
+      0.75,
+      1.25
+    ],
+    "p_contrast": 0.15,
+    "contrast": [
+      0.75,
+      1.25
+    ],
+    "p_lowres": 0.25,
+    "lowres_zoom": [
+      0.5,
+      1.0
+    ],
+    "p_gamma": 0.3,
+    "p_gamma_inverted": 0.1,
+    "gamma": [
+      0.7,
+      1.5
+    ],
+    "mirror_axes": [
+      0,
+      1,
+      2
+    ]
+  },
+  "inference": {
+    "step": 0.5,
+    "tta_axes": [
+      1,
+      2
+    ],
+    "thresholds": [
+      0.5,
+      0.5
+    ],
+    "crop_to_nonzero": true,
+    "keep_largest_liver": true,
+    "tumour_inside_liver": true,
+    "min_tumour_mm3": 0.0,
+    "ensure_tumour": true,
+    "fill_liver_holes": false
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "quick": {
+    "cases": 15,
+    "liver_dice": 0.9513908308790893,
+    "tumour_dice": 0.5403833600255054,
+    "tumour_burden_mse": 0.006387562558898128
+  },
+  "per_case": [
+    {
+      "case": "im5.nii.gz",
+      "liver_dice": 0.9658592397792248,
+      "tumour_dice": 0.0018037879547048803,
+      "tumour_burden_pred": 0.007671772312440688,
+      "tumour_burden_ref": 0.050041934582052
+    },
+    {
+      "case": "im8.nii.gz",
+      "liver_dice": 0.9648012736735312,
+      "tumour_dice": 0.8595708569586407,
+      "tumour_burden_pred": 0.29323231239864955,
+      "tumour_burden_ref": 0.3848429735542893
+    },
+    {
+      "case": "im9.nii.gz",
+      "liver_dice": 0.9731858827021507,
+      "tumour_dice": 0.25347985347985347,
+      "tumour_burden_pred": 0.003143997035378344,
+      "tumour_burden_ref": 0.020683143528246326
+    },
+    {
+      "case": "im11.nii.gz",
+      "liver_dice": 0.9662843700151941,
+      "tumour_dice": 0.7638899286653904,
+      "tumour_burden_pred": 0.09740164692994882,
+      "tumour_burden_ref": 0.12395490305865829
+    },
+    {
+      "case": "im13.nii.gz",
+      "liver_dice": 0.9692586696757813,
+      "tumour_dice": 0.7821392821392822,
+      "tumour_burden_pred": 0.04990206624175189,
+      "tumour_burden_ref": 0.06287987309911704
+    },
+    {
+      "case": "im18.nii.gz",
+      "liver_dice": 0.9656883294946217,
+      "tumour_dice": 0.17141908438135559,
+      "tumour_burden_pred": 0.017638647164309233,
+      "tumour_burden_ref": 0.14025651769697128
+    },
+    {
+      "case": "im37.nii.gz",
+      "liver_dice": 0.8483051845326087,
+      "tumour_dice": 0.4198653328840747,
+      "tumour_burden_pred": 0.14005206273889548,
+      "tumour_burden_ref": 0.07346492883385233
+    },
+    {
+      "case": "im38.nii.gz",
+      "liver_dice": 0.9569392630789832,
+      "tumour_dice": 0.595126385157263,
+      "tumour_burden_pred": 0.038181398139621445,
+      "tumour_burden_ref": 0.08246589382508088
+    },
+    {
+      "case": "im43.nii.gz",
+      "liver_dice": 0.9613160948459113,
+      "tumour_dice": 0.915298431683877,
+      "tumour_burden_pred": 0.3556860789744784,
+      "tumour_burden_ref": 0.4046818115547969
+    },
+    {
+      "case": "im45.nii.gz",
+      "liver_dice": 0.9696956756606718,
+      "tumour_dice": 0.9520300923287359,
+      "tumour_burden_pred": 0.15667993193852078,
+      "tumour_burden_ref": 0.1554955902311562
+    },
+    {
+      "case": "im49.nii.gz",
+      "liver_dice": 0.9717439342135641,
+      "tumour_dice": 0.27313282486688734,
+      "tumour_burden_pred": 0.005784459699840565,
+      "tumour_burden_ref": 0.024796808819774047
+    },
+    {
+      "case": "im51.nii.gz",
+      "liver_dice": 0.9609746607965481,
+      "tumour_dice": 0.0,
+      "tumour_burden_pred": 0.019169987853637948,
+      "tumour_burden_ref": 0.0012486187845303868
+    },
+    {
+      "case": "im53.nii.gz",
+      "liver_dice": 0.8823489762580686,
+      "tumour_dice": 0.5586463695104589,
+      "tumour_burden_pred": 0.09050862950791129,
+      "tumour_burden_ref": 0.19023331840736252
+    },
+    {
+      "case": "im56.nii.gz",
+      "liver_dice": 0.96162933888694,
+      "tumour_dice": 0.8417153822125039,
+      "tumour_burden_pred": 0.1374538546696705,
+      "tumour_burden_ref": 0.1456394755453104
+    },
+    {
+      "case": "im57.nii.gz",
+      "liver_dice": 0.9528315695725403,
+      "tumour_dice": 0.7176327881595527,
+      "tumour_burden_pred": 0.30505043252606245,
+      "tumour_burden_ref": 0.5284733979751663
+    }
+  ],
+  "official": {
+    "Liver Dice (%)": 95.14,
+    "Liver Surface Dice (%)": 94.83,
+    "Liver ASD (mm)": 1.82,
+    "Liver Hausdorff Distance (mm)": 30.27,
+    "Tumor Dice (%)": 54.04,
+    "Tumor Surface Dice (%)": 48.65,
+    "Tumor ASD (mm)": 17.67,
+    "Tumor Hausdorff Distance (mm)": 78.57,
+    "RMSE on Tumor Burden (%)": 0.639
+  }
+}

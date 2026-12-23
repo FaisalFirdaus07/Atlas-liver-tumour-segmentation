@@ -1,0 +1,7 @@
+# LF in the repository and in checkouts, so that the bash scripts run on Linux
+* text=auto eol=lf
+*.png binary
+*.pdf binary
+*.pt binary
+*.gz binary
+*.zip binary

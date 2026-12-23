@@ -1,0 +1,150 @@
+{
+  "fold": "temporal",
+  "created": "2026-12-23 18:26:00",
+  "objective": "mean_dice",
+  "deploy_set": "final",
+  "decision": "tuned",
+  "inference": {
+    "thresholds": [
+      0.4,
+      0.1
+    ],
+    "min_tumour_mm3": 0.0,
+    "tta_axes": [
+      1,
+      2
+    ]
+  },
+  "default_inference": {
+    "thresholds": [
+      0.5,
+      0.5
+    ],
+    "min_tumour_mm3": 0.0,
+    "tta_axes": [
+      1,
+      2
+    ]
+  },
+  "validation": {
+    "cases": 15,
+    "default": {
+      "liver_dice": 0.9513922719039469,
+      "tumour_dice": 0.5404020092176904,
+      "burden_mse": 0.006386968876141074,
+      "objective": 0.7458971405608187
+    },
+    "tuned_same_cases": {
+      "liver_dice": 0.952075591978122,
+      "tumour_dice": 0.5743668292991327,
+      "burden_mse": 0.004362069168585217,
+      "objective": 0.7632212106386274
+    },
+    "tuned_leave_one_out": {
+      "liver_dice": 0.9514494971927293,
+      "tumour_dice": 0.5736086483069183,
+      "burden_mse": 0.004332709093413643,
+      "objective": 0.7625290727498237,
+      "tumour_better": 11,
+      "tumour_worse": 3
+    },
+    "official": {
+      "final__liver0.50_tumour0.50_min0": {
+        "Liver Dice (%)": 95.14,
+        "Liver Surface Dice (%)": 94.83,
+        "Liver ASD (mm)": 1.82,
+        "Liver Hausdorff Distance (mm)": 30.27,
+        "Tumor Dice (%)": 54.04,
+        "Tumor Surface Dice (%)": 48.65,
+        "Tumor ASD (mm)": 17.67,
+        "Tumor Hausdorff Distance (mm)": 78.57,
+        "RMSE on Tumor Burden (%)": 0.639
+      },
+      "final__liver0.40_tumour0.10_min0": {
+        "Liver Dice (%)": 95.21,
+        "Liver Surface Dice (%)": 94.9,
+        "Liver ASD (mm)": 1.81,
+        "Liver Hausdorff Distance (mm)": 29.76,
+        "Tumor Dice (%)": 57.44,
+        "Tumor Surface Dice (%)": 53.0,
+        "Tumor ASD (mm)": 16.16,
+        "Tumor Hausdorff Distance (mm)": 76.08,
+        "RMSE on Tumor Burden (%)": 0.436
+      }
+    }
+  },
+  "all_sets": {
+    "final": {
+      "best": "final__liver0.40_tumour0.10_min0",
+      "default": {
+        "liver_dice": 0.9513922719039469,
+        "tumour_dice": 0.5404020092176904,
+        "burden_mse": 0.006386968876141074,
+        "objective": 0.7458971405608187
+      },
+      "tuned_same_cases": {
+        "liver_dice": 0.952075591978122,
+        "tumour_dice": 0.5743668292991327,
+        "burden_mse": 0.004362069168585217,
+        "objective": 0.7632212106386274
+      },
+      "tuned_leave_one_out": {
+        "liver_dice": 0.9514494971927293,
+        "tumour_dice": 0.5736086483069183,
+        "burden_mse": 0.004332709093413643,
+        "objective": 0.7625290727498237,
+        "tumour_better": 11,
+        "tumour_worse": 3
+      },
+      "use_tuned": true
+    },
+    "best": {
+      "best": "best__liver0.40_tumour0.10_min1000",
+      "default": {
+        "liver_dice": 0.9510784671818685,
+        "tumour_dice": 0.618063598674799,
+        "burden_mse": 0.005268130271566794,
+        "objective": 0.7845710329283337
+      },
+      "tuned_same_cases": {
+        "liver_dice": 0.9523762926253843,
+        "tumour_dice": 0.6404587041795822,
+        "burden_mse": 0.004603252497201349,
+        "objective": 0.7964174984024832
+      },
+      "tuned_leave_one_out": {
+        "liver_dice": 0.9523762926253843,
+        "tumour_dice": 0.6404587041795822,
+        "burden_mse": 0.004603252497201349,
+        "objective": 0.7964174984024832,
+        "tumour_better": 10,
+        "tumour_worse": 4
+      },
+      "use_tuned": true
+    },
+    "final+best": {
+      "best": "final+best__liver0.40_tumour0.10_min1000",
+      "default": {
+        "liver_dice": 0.9519663761771547,
+        "tumour_dice": 0.5742499472753505,
+        "burden_mse": 0.00546660163230844,
+        "objective": 0.7631081617262526
+      },
+      "tuned_same_cases": {
+        "liver_dice": 0.9535026892981989,
+        "tumour_dice": 0.6365655222937536,
+        "burden_mse": 0.004828015997509482,
+        "objective": 0.7950341057959762
+      },
+      "tuned_leave_one_out": {
+        "liver_dice": 0.9535026892981989,
+        "tumour_dice": 0.6365655222937536,
+        "burden_mse": 0.004828015997509482,
+        "objective": 0.7950341057959762,
+        "tumour_better": 12,
+        "tumour_worse": 2
+      },
+      "use_tuned": true
+    }
+  }
+}

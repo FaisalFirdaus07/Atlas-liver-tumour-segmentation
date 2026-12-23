@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.miniforge3/
+
+# Data, models and outputs (too large, or covered by the dataset licence)
+data/
+experiments/
+logs/
+submission/
+submission_*/
+server_results_full_*/
+*.nii
+*.nii.gz
+*.npz
+*.npy
+*.pt
+*.pth
+*.tar
+*.tar.gz
+*.zip
+docker/MRIImages/

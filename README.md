@@ -2,7 +2,7 @@
 
 Code for the ATLAS challenge (A Tumour and Liver Automatic Segmentation): segmentation of the whole liver and of hepatocellular carcinoma (HCC) on contrast-enhanced MRI (CE-MRI). It covers the full pipeline: preprocessing, training of a region-based 3D U-Net on a GPU server, evaluation with the nine official challenge metrics, and a CPU-only Docker container for the submission.
 
-> **Status (December 2026):** training is running on the GPU server. Validation results on the temporal split will be added here when it finishes.
+> **Status (December 2026):** training is finished. On the 15 cases of the temporal validation split, an ensemble of two checkpoints with tuned postprocessing reaches a liver Dice of 95.4 % and a tumour Dice of 64.4 % (64.3 % when the postprocessing is chosen with leave-one-case-out cross-validation). See [Results](#results) and the [technical report](report/ATLAS_Technical_Report.pdf).
 
 > **Training runs on a GPU server only.** `train.py` stops with an error when no CUDA GPU is visible, so a model is never trained on a laptop by accident. The laptop is only used to upload code, download results and test the Docker image (CPU inference).
 
@@ -12,20 +12,52 @@ Code for the ATLAS challenge (A Tumour and Liver Automatic Segmentation): segmen
 - Fixed patient-level splits in `splits.json`: 5-fold cross-validation, plus a temporal split that validates on the 15 most recent cases, closer to the recent test set.
 - Training that survives out-of-memory errors on 11 GB GPUs (Tesla K80): micro-batches, activation checkpointing, waiting for a busy GPU, and checkpoints that resume.
 - Evaluation with the nine official ATLAS metrics.
+- Postprocessing (liver and tumour thresholds, minimum tumour volume) chosen by a grid search that is checked with leave-one-case-out cross-validation: tumour Dice 57.4 → 64.3 % on the temporal validation, with all nine metrics improved.
 - CPU-only Docker container in the organisers' layout that runs offline within the 32 GB memory limit (peak about 1.4 GB).
 
 ## Contents
 
-1. [Repository layout](#repository-layout)
-2. [Data](#data)
-3. [Workflow at a glance](#workflow-at-a-glance)
-4. [Step by step](#step-by-step)
-5. [Out-of-memory handling](#out-of-memory-handling)
-6. [Method](#method)
-7. [Run time](#run-time)
-8. [Testing](#testing)
-9. [Troubleshooting](#troubleshooting)
-10. [License and citation](#license-and-citation)
+1. [Results](#results)
+2. [Repository layout](#repository-layout)
+3. [Data](#data)
+4. [Workflow at a glance](#workflow-at-a-glance)
+5. [Step by step](#step-by-step)
+6. [Out-of-memory handling](#out-of-memory-handling)
+7. [Method](#method)
+8. [Run time](#run-time)
+9. [Testing](#testing)
+10. [Troubleshooting](#troubleshooting)
+11. [License and citation](#license-and-citation)
+
+## Results
+
+Two runs were trained with the same configuration for 200 epochs: `temporal` (45 cases acquired before 2019, validated on the 15 cases from 2019–2020, the closest proxy for the more recent test set) and `all` (all 60 cases, no validation). All numbers below come from the 15 temporal validation cases and the organisers' metric script.
+
+| Metric | Epoch 200, default | Ensemble, default | Ensemble, tuned |
+| --- | ---: | ---: | ---: |
+| Liver Dice (%) | 95.14 | 95.20 | **95.36** |
+| Liver surface Dice (%) | 94.83 | 94.87 | **95.14** |
+| Liver ASSD (mm) | 1.82 | 1.84 | **1.81** |
+| Liver Hausdorff (mm) | 30.27 | 30.25 | **29.67** |
+| Tumour Dice (%) | 54.04 | 57.42 | **64.41** |
+| Tumour surface Dice (%) | 48.65 | 51.81 | **59.92** |
+| Tumour ASSD (mm) | 17.67 | 15.64 | **12.42** |
+| Tumour Hausdorff (mm) | 78.57 | 75.16 | **70.36** |
+| Tumour burden "RMSE" | 0.639 | 0.547 | **0.476** |
+
+*Ensemble*: last checkpoint (epoch 200) and best-EMA checkpoint (epoch 169) of the temporal run, probabilities averaged. *Default*: thresholds 0.5, no minimum tumour volume. *Tuned*: liver threshold 0.40, tumour threshold 0.05, tumour components below 2000 mm³ removed.
+
+- **The gain holds under cross-validation.** Choosing the setting and scoring it on the same 15 cases is optimistic. With leave-one-case-out (setting chosen on 14 cases, applied to the 15th) the tuned ensemble reaches a tumour Dice of 64.33 %, better than the default on 12 cases and worse on 2.
+- **The last epochs over-fit.** The validation loss stops falling after about 60 epochs; the epoch-169 checkpoint alone has a tumour Dice of 61.8 % against 54.0 % for epoch 200.
+- **Small tumours remain the main weakness.** The tumour of case im51 (0.12 % of the liver) is missed, and the optimal threshold of 0.05 shows that the tumour probabilities are poorly calibrated.
+
+![Training curves of the temporal run](report/fig1_training_curves.png)
+
+![Mean tumour Dice against the tumour threshold](report/fig2_tumour_threshold.png)
+
+**Submitted container.** It averages two models: fold `all` at epoch 200 and the best-EMA checkpoint of the temporal fold (epoch 169), with the tuned postprocessing above. This exact ensemble cannot be validated, because fold `all` has seen every labelled case. In Docker (`--network none --memory 32g`) it segments one image in 5 to 6.5 minutes on a 12-thread laptop CPU. The weights (`my_network.pt`, 126.5 MB) are larger than GitHub's 100 MB file limit and are attached to the [releases](../../releases) instead.
+
+**Files.** `results/training/` holds the configuration, `training_log.csv` and curves of both runs, and the full-volume validation metrics of the temporal run. Runs that were resumed after a stop repeat a few epochs in `training_log.csv`; the last row of each epoch is the one that continued. `results/tuning/` holds the tuning reports of both search rounds, the grid and leave-one-out results, and the official metrics of the chosen settings. The method and its limitations are described in the [technical report](report/ATLAS_Technical_Report.pdf).
 
 ## Repository layout
 
@@ -37,12 +69,15 @@ atlas-liver-tumour-segmentation/
 ├── predict.py              inference on one file or one folder (CPU or GPU)
 ├── evaluate.py             quick metrics + the nine official ATLAS metrics
 ├── export_model.py         trained weights -> Docker submission folder
+├── tune_postprocess.py     grid search of thresholds and minimum tumour volume, with leave-one-out
 ├── benchmark_gpu.py        seconds per iteration and GPU memory, before training
 ├── check_env.py            checks PyTorch, CUDA and sm_37 (K80) support
 ├── requirements-train.txt  package versions for the server
 ├── docker/                 CPU container template (Dockerfile, my_network_infer.py, unet.py, ...)
 ├── server/                 bash scripts for the server
-└── local/                  PowerShell scripts for the laptop (Windows)
+├── local/                  PowerShell scripts for the laptop (Windows)
+├── results/                training logs, curves, validation metrics and tuning reports
+└── report/                 technical report (PDF) and its figures
 ```
 
 Folders created on the server while working: `.venv/` and `.miniforge3/` (environment), `data/` (dataset and preprocessed data), `experiments/` (checkpoints, logs, validation), `logs/` and `submission/`. None of them belongs in the repository (see `.gitignore`).
@@ -61,9 +96,11 @@ The data are not included. Get the ATLAS training set (`atlas-train-dataset-1.0.
 | 4 | GPU node | `python benchmark_gpu.py` | GPU speed and memory (optional) |
 | 5 | GPU node | `bash server/run_default.sh` | two trainings in parallel (GPU 0 and GPU 1) |
 | 6 | GPU node | `bash server/status.sh` | training progress |
-| 7 | Server | `bash server/export.sh` | `submission/atlas-docker.tar.gz` |
-| 8 | Laptop | `local\download_from_server.ps1` | Docker folder on the laptop |
-| 9 | Laptop | `local\build_and_test_docker.ps1` | Docker image tested offline |
+| 7 | GPU node | `bash server/tune.sh temporal 0` | postprocessing chosen on the temporal validation |
+| 8 | Server | `bash server/export.sh` | `submission/atlas-docker.tar.gz` |
+| 9 | Laptop | `local\download_from_server.ps1` | Docker folder on the laptop |
+| 10 | Laptop | `local\build_and_test_docker.ps1` | Docker image tested offline |
+| 11 | Laptop | `local\download_all_results.ps1` | every checkpoint, log and result, with a SHA-256 manifest |
 
 ## Step by step
 
@@ -202,7 +239,23 @@ python evaluate.py --pred <prediction_folder> --labels data/atlas-train-dataset-
 
 **Note:** despite its name, the official "RMSE" is the mean squared difference of tumour burden (MSE), multiplied by 100.
 
-### 8. Export the submission (server)
+### 8. Tune the postprocessing (GPU node)
+
+The default thresholds (0.5) proved too strict for the tumour. `tune_postprocess.py` chooses the liver threshold, the tumour threshold and the minimum tumour volume on the validation cases of one fold:
+
+```bash
+bash server/tune.sh temporal 0            # fold, GPU; default grid
+bash server/tune.sh temporal 0 --liver-thresholds 0.3 0.35 0.4 0.45 0.5 \
+    --tumour-thresholds 0.05 0.075 0.1 0.125 0.15 0.2 0.3 0.4 0.5 \
+    --min-tumour-mm3 0 500 1000 2000 4000 8000      # grid of the results above (270 settings)
+```
+
+- The probabilities of each checkpoint (`final` and `best` by default) and of their ensemble are computed once and cached; the grid is then evaluated on the CPU. The fast copy of the postprocessing used for the search is checked voxel by voxel against `atlas_seg/postprocess.py`.
+- The objective is the mean of liver and tumour Dice, averaged over neighbouring tumour thresholds so that a stable plateau wins over an isolated peak. The choice is repeated with leave-one-case-out cross-validation, and a tuned setting is accepted only if it beats the default by at least 0.5 Dice points (`--min-gain`).
+- The chosen settings are scored with the organisers' metric script. Output in `experiments/unet3d_regions/fold_temporal/tuning/`: `report.md`, `recommended_postprocess.json`, CSV files and `tuning_curve.png`.
+- A checkpoint trained on one of the validation cases is refused, unless `--allow-leak` is given.
+
+### 9. Export the submission (server)
 
 ```bash
 bash server/export.sh                  # model of fold all
@@ -211,7 +264,17 @@ bash server/export.sh all temporal     # ensemble of two models (CPU inference t
 
 The output is `submission/atlas-docker/` (same structure as the organisers' template), `submission/atlas-docker.tar.gz` and `submission/results_summary.tar.gz` (logs, curves and validation metrics for the report). If the submission folder already exists, run `FORCE=1 bash server/export.sh`.
 
-### 9. Download and test the Docker image (laptop)
+`bash server/export_tuned.sh all temporal` builds an ensemble of the last checkpoints with the settings of `recommended_postprocess.json`. The submitted container was exported directly, because it combines the last checkpoint of fold `all` with the best checkpoint of the temporal fold:
+
+```bash
+.venv/bin/python export_model.py \
+    -c experiments/unet3d_regions/fold_all/checkpoint_final.pt \
+    -c experiments/unet3d_regions/fold_temporal/checkpoint_best.pt \
+    --thresholds 0.40 0.05 --min-tumour-mm3 2000 -o submission/atlas-docker-ensemble \
+    --sample-image data/atlas-train-dataset-1.0.1/train/imagesTr/im0.nii.gz
+```
+
+### 10. Download and test the Docker image (laptop)
 
 Docker Desktop must be running.
 
@@ -223,7 +286,13 @@ powershell -ExecutionPolicy Bypass -File local\build_and_test_docker.ps1 -Docker
 - The download goes into a new folder `submission_<date_time>\` and never overwrites an existing one.
 - The Docker test runs as it does at the organisers: no network (`--network none`), at most 32 GB of memory, CPU only, on the sample image `MRIImages\im0.nii.gz`. This step is inference only, not training.
 
-### 10. Submission
+To keep a full copy of the training outputs (checkpoints, logs, validation predictions and tuning results, without the tuning caches), with the SHA-256 of every file in `MANIFEST.csv`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File local\download_all_results.ps1 -RemoteUser <user> -RemoteHost <ssh-host> -RemoteDir <remote-dir>
+```
+
+### 11. Submission
 
 The `atlas-docker` folder contains the files the organisers ask for:
 
@@ -321,20 +390,20 @@ EXP_DIR=$PWD/experiments/unet3d_small bash server/export.sh
 
 ### Training
 
-- Patches of 64 × 160 × 160 voxels (192 × 160 × 160 mm), batch 2, 300 epochs × 250 iterations.
+- Patches of 64 × 160 × 160 voxels (192 × 160 × 160 mm), batch 2, 250 iterations per epoch. The default is 300 epochs; the runs reported here used `--epochs 200`.
 - SGD with Nesterov momentum (0.99), initial learning rate 0.01 with poly decay (power 0.9), weight decay 3e-5, gradient clipping at norm 12.
 - Loss per region: binary cross-entropy + soft Dice (batch Dice).
 - Sampling: 67 % of the patches are centred on foreground and half of those on tumour, with locations drawn per tumour component so that small tumours stay represented.
 - nnU-Net-style augmentation (probabilities in brackets): rotation of ±30° in the axial plane and ±10° around the other axes (0.2), scaling 0.8–1.25 (0.2), Gaussian noise (0.1), blur (0.2), brightness (0.15), contrast (0.15), low-resolution simulation (0.25), gamma (0.3), inverted gamma (0.1), and mirroring along all three axes.
-- Validation at every epoch on 25 fixed patch batches (pseudo-Dice). `checkpoint_best.pt` follows the EMA of the pseudo-Dice (factor 0.9); the submission uses `checkpoint_final.pt`.
+- Validation at every epoch on 25 fixed patch batches (pseudo-Dice). `checkpoint_best.pt` follows the EMA of the pseudo-Dice (factor 0.9). The submitted ensemble uses `checkpoint_final.pt` of fold `all` and `checkpoint_best.pt` of the temporal fold (see [Results](#results)).
 - No mixed precision on the K80, which has no Tensor Cores; it switches on automatically on GPUs with compute capability 7 or higher.
 - Memory: after an OOM error, the batch is split into micro-batches (gradient accumulation), then activation checkpointing is switched on. Checkpointing changes nothing but speed; micro-batches only change the batch Dice, which is then computed per micro-batch. The mode of every epoch is logged in `training_log.csv`.
 
 ### Inference and postprocessing
 
 - Sliding window with 50 % overlap and Gaussian weighting. Test-time augmentation by mirroring along the two in-plane axes (4 predictions); sigmoid probabilities are averaged, also across models in an ensemble.
-- Probabilities are resampled back to the original grid, then thresholded at 0.5.
-- Postprocessing: tumour only inside the liver, and only the largest liver component is kept. If no tumour voxel passes the threshold, the tumour component with the highest probability is still kept: every ATLAS patient has a tumour, and an empty prediction gives very large Hausdorff and ASSD values in the evaluation script.
+- Probabilities are resampled back to the original grid, then thresholded: 0.5 by default; the submission uses 0.40 for the liver and 0.05 for the tumour, chosen with `tune_postprocess.py`.
+- Postprocessing: tumour only inside the liver, and only the largest liver component is kept. Tumour components below a minimum volume can be removed (off by default; 2000 mm³ in the submission). If no tumour voxel passes the threshold, the tumour component with the highest probability is still kept: every ATLAS patient has a tumour, and an empty prediction gives very large Hausdorff and ASSD values in the evaluation script.
 - Output in uint8 (0, 1, 2), written with the header and affine of the input image.
 
 ## Run time
@@ -344,11 +413,12 @@ EXP_DIR=$PWD/experiments/unet3d_small bash server/export.sh
 | Dataset upload (623 MB) | depends on the connection |
 | `setup_env.sh` | 10–20 min |
 | `prepare_data.sh` | 5–15 min |
-| Training one fold on a K80 | about 13 min per epoch (measured: 2.8 s per iteration, plus validation): about 43 h for 200 epochs, 65 h for 300 |
+| Training one fold on a K80 | about 12.5 min per epoch (2.8 s per iteration, plus validation): the two 200-epoch runs here took 41.5 and 41.8 h |
 | Two folds in parallel on 2 GPUs | same as one fold |
 | Full-volume validation (15 cases) | about 10–15 min |
 | Docker build on the laptop | 5–10 min (downloads about 200 MB of CPU PyTorch) |
-| CPU inference per image, with TTA | 1.5–3.5 min on a laptop CPU; `--no-tta` is about 4× faster |
+| Postprocessing tuning (`tune.sh`, 2 checkpoints × 15 cases) | about 25 min of GPU, then 10–20 min of CPU |
+| CPU inference per image, with TTA | one model: 1.5–3.5 min on a laptop CPU; the two-model submission: 5–6.5 min in Docker with 12 threads; `--no-tta` is about 4× faster |
 
 ## Testing
 
@@ -369,6 +439,12 @@ No test on the laptop trained anything (not a single optimiser step):
   - The output of `my_network_infer.py` on im0 and im47 is identical, voxel for voxel, to the output before the OOM changes, and the peak memory on im47 stays at about 1.4 GB.
 - Not covered by the laptop tests: building the Docker image (Docker Desktop was not running), GPU training and `benchmark_gpu.py`, and a real OOM on the GPU. These run on the server.
 
+After training:
+
+- Both runs finished 200 epochs on Tesla K80 GPUs, resumed from `checkpoint_latest.pt` after each stop.
+- `tune_postprocess.py` was first run on synthetic data: the fast postprocessing matched `atlas_seg/postprocess.py` on every case, a leaking checkpoint was refused and cached probabilities were reused. On the server, its default setting reproduced the full-volume validation of `train.py` exactly (tumour Dice 0.5404).
+- The submitted container was built with Docker Desktop on Windows and run with `--network none --memory 32g`. Its output on training cases has the size, spacing, origin and direction of the input and contains only the labels 0, 1 and 2.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |
@@ -386,6 +462,8 @@ No test on the laptop trained anything (not a single optimiser step):
 | `official metrics unavailable` | MedPy, SimpleITK or pandas is missing; Dice and tumour burden are still computed. |
 | The server uses a job scheduler | Run `FOREGROUND=1 bash server/train.sh <fold> <gpu>` inside the job script. |
 | `docker build` fails on the laptop | Make sure Docker Desktop is running and the Internet is reachable. Internet is only needed for the build; inference stays offline. |
+| `docker build` fails on `typing_extensions` or `flit_core` | An older Dockerfile installed every package from the PyTorch index. The current one installs the dependencies from PyPI and only torch from the PyTorch CPU index, then runs `pip check`. |
+| `SyntaxError: future feature annotations is not defined` | The system Python (3.6) ran instead of the one in `.venv`; on some servers `python` still points to it after activation. Call `.venv/bin/python` explicitly. |
 
 Two more notes:
 

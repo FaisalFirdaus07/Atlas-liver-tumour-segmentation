@@ -1,0 +1,122 @@
+{
+  "final__liver0.50_tumour0.50_min0": {
+    "folder": "experiments/unet3d_regions/fold_temporal/tuning/predictions/final__liver0.50_tumour0.50_min0",
+    "quick": {
+      "cases": 15,
+      "liver_dice": 0.9513922719039469,
+      "tumour_dice": 0.5404020092176904,
+      "tumour_burden_mse": 0.006386968876141074
+    },
+    "official": {
+      "Liver Dice (%)": 95.14,
+      "Liver Surface Dice (%)": 94.83,
+      "Liver ASD (mm)": 1.82,
+      "Liver Hausdorff Distance (mm)": 30.27,
+      "Tumor Dice (%)": 54.04,
+      "Tumor Surface Dice (%)": 48.65,
+      "Tumor ASD (mm)": 17.67,
+      "Tumor Hausdorff Distance (mm)": 78.57,
+      "RMSE on Tumor Burden (%)": 0.639
+    }
+  },
+  "final__liver0.40_tumour0.05_min0": {
+    "folder": "experiments/unet3d_regions/fold_temporal/tuning/predictions/final__liver0.40_tumour0.05_min0",
+    "quick": {
+      "cases": 15,
+      "liver_dice": 0.9521613464959483,
+      "tumour_dice": 0.5836821589647467,
+      "tumour_burden_mse": 0.0038076708433424106
+    },
+    "official": {
+      "Liver Dice (%)": 95.22,
+      "Liver Surface Dice (%)": 94.91,
+      "Liver ASD (mm)": 1.81,
+      "Liver Hausdorff Distance (mm)": 29.76,
+      "Tumor Dice (%)": 58.37,
+      "Tumor Surface Dice (%)": 54.21,
+      "Tumor ASD (mm)": 15.14,
+      "Tumor Hausdorff Distance (mm)": 79.64,
+      "RMSE on Tumor Burden (%)": 0.381
+    }
+  },
+  "best__liver0.50_tumour0.50_min0": {
+    "folder": "experiments/unet3d_regions/fold_temporal/tuning/predictions/best__liver0.50_tumour0.50_min0",
+    "quick": {
+      "cases": 15,
+      "liver_dice": 0.9510784671818685,
+      "tumour_dice": 0.618063598674799,
+      "tumour_burden_mse": 0.005268130271566794
+    },
+    "official": {
+      "Liver Dice (%)": 95.11,
+      "Liver Surface Dice (%)": 94.69,
+      "Liver ASD (mm)": 1.91,
+      "Liver Hausdorff Distance (mm)": 30.67,
+      "Tumor Dice (%)": 61.81,
+      "Tumor Surface Dice (%)": 56.39,
+      "Tumor ASD (mm)": 13.23,
+      "Tumor Hausdorff Distance (mm)": 74.82,
+      "RMSE on Tumor Burden (%)": 0.527
+    }
+  },
+  "best__liver0.35_tumour0.05_min2000": {
+    "folder": "experiments/unet3d_regions/fold_temporal/tuning/predictions/best__liver0.35_tumour0.05_min2000",
+    "quick": {
+      "cases": 15,
+      "liver_dice": 0.9526514794089247,
+      "tumour_dice": 0.6459188001665112,
+      "tumour_burden_mse": 0.004703410493931307
+    },
+    "official": {
+      "Liver Dice (%)": 95.27,
+      "Liver Surface Dice (%)": 95.0,
+      "Liver ASD (mm)": 1.84,
+      "Liver Hausdorff Distance (mm)": 29.37,
+      "Tumor Dice (%)": 64.59,
+      "Tumor Surface Dice (%)": 59.12,
+      "Tumor ASD (mm)": 12.37,
+      "Tumor Hausdorff Distance (mm)": 72.05,
+      "RMSE on Tumor Burden (%)": 0.47
+    }
+  },
+  "final+best__liver0.50_tumour0.50_min0": {
+    "folder": "experiments/unet3d_regions/fold_temporal/tuning/predictions/final+best__liver0.50_tumour0.50_min0",
+    "quick": {
+      "cases": 15,
+      "liver_dice": 0.9519663761771547,
+      "tumour_dice": 0.5742499472753505,
+      "tumour_burden_mse": 0.00546660163230844
+    },
+    "official": {
+      "Liver Dice (%)": 95.2,
+      "Liver Surface Dice (%)": 94.87,
+      "Liver ASD (mm)": 1.84,
+      "Liver Hausdorff Distance (mm)": 30.25,
+      "Tumor Dice (%)": 57.42,
+      "Tumor Surface Dice (%)": 51.81,
+      "Tumor ASD (mm)": 15.64,
+      "Tumor Hausdorff Distance (mm)": 75.16,
+      "RMSE on Tumor Burden (%)": 0.547
+    }
+  },
+  "final+best__liver0.40_tumour0.05_min2000": {
+    "folder": "experiments/unet3d_regions/fold_temporal/tuning/predictions/final+best__liver0.40_tumour0.05_min2000",
+    "quick": {
+      "cases": 15,
+      "liver_dice": 0.9535841339144553,
+      "tumour_dice": 0.6441232698654586,
+      "tumour_burden_mse": 0.0047618514507038944
+    },
+    "official": {
+      "Liver Dice (%)": 95.36,
+      "Liver Surface Dice (%)": 95.14,
+      "Liver ASD (mm)": 1.81,
+      "Liver Hausdorff Distance (mm)": 29.67,
+      "Tumor Dice (%)": 64.41,
+      "Tumor Surface Dice (%)": 59.92,
+      "Tumor ASD (mm)": 12.42,
+      "Tumor Hausdorff Distance (mm)": 70.36,
+      "RMSE on Tumor Burden (%)": 0.476
+    }
+  }
+}

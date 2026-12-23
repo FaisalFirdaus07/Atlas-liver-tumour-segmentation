@@ -13,10 +13,13 @@ ENV VIRTUAL_ENV=/opt/venv
 RUN python3 -m venv $VIRTUAL_ENV
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
-# CPU-only PyTorch (no CUDA libraries, much smaller image), then the rest.
 COPY requirements.txt .
-RUN pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu \
- && pip install -r requirements.txt
+# Dependencies (including torch's) from PyPI first; then only torch itself from the
+# PyTorch CPU index, so no other package is ever taken from that index.
+RUN pip install --upgrade pip \
+ && pip install -r requirements.txt "typing-extensions>=4.8.0" filelock networkx jinja2 fsspec "sympy==1.13.1" \
+ && pip install --no-deps torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu \
+ && pip check
 
 WORKDIR /app
 COPY check_pytorch.py my_network_infer.py my_network_train.py unet.py my_network.pt ./
