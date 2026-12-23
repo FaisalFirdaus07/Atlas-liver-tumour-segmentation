@@ -55,7 +55,7 @@ Two runs were trained with the same configuration for 200 epochs: `temporal` (45
 
 ![Mean tumour Dice against the tumour threshold](report/fig2_tumour_threshold.png)
 
-**Submitted container.** It averages two models: fold `all` at epoch 200 and the best-EMA checkpoint of the temporal fold (epoch 169), with the tuned postprocessing above. This exact ensemble cannot be validated, because fold `all` has seen every labelled case. In Docker (`--network none --memory 32g`) it segments one image in 5 to 6.5 minutes on a 12-thread laptop CPU. The weights (`my_network.pt`, 126.5 MB) are larger than GitHub's 100 MB file limit and are attached to the [releases](../../releases) instead.
+**Submitted container.** It averages two models: fold `all` at epoch 200 and the best-EMA checkpoint of the temporal fold (epoch 169), with the tuned postprocessing above. This exact ensemble cannot be validated, because fold `all` has seen every labelled case. In Docker (`--network none --memory 32g`) it segments one image in 5 to 8.5 minutes on a 12-thread laptop CPU (303 to 494 s measured on three images). The weights (`my_network.pt`, 126.5 MB) are larger than GitHub's 100 MB file limit and are attached to the [releases](../../releases) instead.
 
 **Files.** `results/training/` holds the configuration, `training_log.csv` and curves of both runs, and the full-volume validation metrics of the temporal run. Runs that were resumed after a stop repeat a few epochs in `training_log.csv`; the last row of each epoch is the one that continued. `results/tuning/` holds the tuning reports of both search rounds, the grid and leave-one-out results, and the official metrics of the chosen settings. The method and its limitations are described in the [technical report](report/ATLAS_Technical_Report.pdf).
 
@@ -418,7 +418,7 @@ EXP_DIR=$PWD/experiments/unet3d_small bash server/export.sh
 | Full-volume validation (15 cases) | about 10–15 min |
 | Docker build on the laptop | 5–10 min (downloads about 200 MB of CPU PyTorch) |
 | Postprocessing tuning (`tune.sh`, 2 checkpoints × 15 cases) | about 25 min of GPU, then 10–20 min of CPU |
-| CPU inference per image, with TTA | one model: 1.5–3.5 min on a laptop CPU; the two-model submission: 5–6.5 min in Docker with 12 threads; `--no-tta` is about 4× faster |
+| CPU inference per image, with TTA | one model: 1.5–3.5 min on a laptop CPU; the two-model submission: 5–8.5 min in Docker with 12 threads; `--no-tta` is about 4× faster |
 
 ## Testing
 
