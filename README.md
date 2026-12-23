@@ -2,7 +2,9 @@
 
 Code for the ATLAS challenge (A Tumour and Liver Automatic Segmentation): segmentation of the whole liver and of hepatocellular carcinoma (HCC) on contrast-enhanced MRI (CE-MRI). It covers the full pipeline: preprocessing, training of a region-based 3D U-Net on a GPU server, evaluation with the nine official challenge metrics, and a CPU-only Docker container for the submission.
 
-> **Status (December 2026):** training is finished. On the 15 cases of the temporal validation split, an ensemble of two checkpoints with tuned postprocessing reaches a liver Dice of 95.4 % and a tumour Dice of 64.4 % (64.3 % when the postprocessing is chosen with leave-one-case-out cross-validation). See [Results](#results) and the [technical report](report/ATLAS_Technical_Report.pdf).
+> **Status (December 2026):** the shortened training (200 epochs, two runs) is finished. On the 15 cases of the temporal validation split, an ensemble of two checkpoints with tuned postprocessing reaches a liver Dice of 95.4 % and a tumour Dice of 64.4 % (64.3 % when the postprocessing is chosen with leave-one-case-out cross-validation). See [Results](#results) and the [technical report](report/ATLAS_Technical_Report.pdf).
+
+> **Group project, training not complete.** This work was done as a group project by Faisal Firdaus and Salahuddin Yusuf Zhafran Fajr (Université Bourgogne Europe). Because of limited time on a shared GPU server, the training is shorter than planned: each model ran for 200 epochs instead of the configured 300 (nnU-Net uses 1000), and only two runs were made (`temporal` and `all`) instead of the five-fold cross-validation that `splits.json` already defines. The results below reflect this shortened training, not the final performance of the method.
 
 > **Training runs on a GPU server only.** `train.py` stops with an error when no CUDA GPU is visible, so a model is never trained on a laptop by accident. The laptop is only used to upload code, download results and test the Docker image (CPU inference).
 
